@@ -1,0 +1,14 @@
+package com.zen.communication.repository;
+
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import com.zen.entities.tenant.TenantWhatsAppConfig;
+
+@Repository
+public interface WhatsAppTenantMappingRepository extends JpaRepository<TenantWhatsAppConfig, Long> {
+    Optional<TenantWhatsAppConfig> findByBusinessAccountIdAndIsActive(String businessAccountId, Boolean isActive);
+    Optional<TenantWhatsAppConfig> findByTenantIdAndIsActive(String tenantId, Boolean isActive);
+}

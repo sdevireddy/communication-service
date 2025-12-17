@@ -1,0 +1,26 @@
+package com.zen.communication.repository;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import com.zen.entities.tenant.Communication;
+
+@Repository
+public interface WhatsAppMessageRepository extends JpaRepository<Communication, Long> {
+    @Query("SELECT c FROM Communication c WHERE c.communicationType = 'WHATSAPP' AND c.entityType = :entityType AND c.entityId = :entityId ORDER BY c.createdAt DESC")
+    List<Communication> findByEntityTypeAndEntityIdOrderByCreatedAtDesc(@Param("entityType") Communication.EntityType entityType, @Param("entityId") Long entityId);
+    
+    @Query("SELECT c FROM Communication c WHERE c.communicationType = 'WHATSAPP' AND c.toAddress = :toPhone ORDER BY c.createdAt DESC")
+    List<Communication> findByToPhoneOrderByCreatedAtDesc(@Param("toPhone") String toPhone);
+    
+    @Query("SELECT c FROM Communication c WHERE c.communicationType = 'WHATSAPP' AND c.externalId = :messageId")
+    Optional<Communication> findByMessageId(@Param("messageId") String messageId);
+    
+    @Query("SELECT c FROM Communication c WHERE c.communicationType = 'WHATSAPP' ORDER BY c.createdAt DESC")
+    List<Communication> findAllByOrderByCreatedAtDesc();
+}

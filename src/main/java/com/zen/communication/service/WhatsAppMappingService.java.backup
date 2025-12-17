@@ -1,0 +1,40 @@
+package com.zen.communication.service;
+
+import com.zen.entities.tenant.TenantWhatsAppConfig;
+import com.zen.communication.repository.WhatsAppTenantMappingRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import java.util.Optional;
+
+@Service
+public class WhatsAppMappingService {
+    
+    private static final Logger logger = LoggerFactory.getLogger(WhatsAppMappingService.class);
+    
+    @Autowired
+    private WhatsAppTenantMappingRepository mappingRepository;
+    
+    public void saveTenantMapping(String tenantId, String businessAccountId, String phoneNumberId) {
+        try {
+            WhatsAppTenantMapping mapping = mappingRepository.findByTenantIdAndIsActive(tenantId, true)
+                .orElse(new WhatsAppTenantMapping());
+            
+            mapping.setTenantId(tenantId);
+            mapping.setBusinessAccountId(businessAccountId);
+            mapping.setPhoneNumberId(phoneNumberId);
+            mapping.setIsActive(true);
+            
+            mappingRepository.save(mapping);
+            logger.info("🗺️ Saved tenant mapping: {} -> {}", tenantId, businessAccountId);
+        } catch (Exception e) {
+            logger.error("❌ Failed to save tenant mapping: {}", e.getMessage());
+        }
+    }
+    
+    public String findTenantByBusinessAccount(String businessAccountId) {
+        Optional<WhatsAppTenantMapping> mapping = mappingRepository.findByBusinessAccountIdAndIsActive(businessAccountId, true);
+        return mapping.map(WhatsAppTenantMapping::getTenantId).orElse(null);
+    }
+}

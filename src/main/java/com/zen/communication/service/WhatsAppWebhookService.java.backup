@@ -1,0 +1,230 @@
+package com.zen.communication.service;
+
+import com.zen.entities.tenant.Communication;
+import com.zen.communication.repository.WhatsAppMessageRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.List;
+
+@Service
+public class WhatsAppWebhookService {
+
+    private static final Logger logger = LoggerFactory.getLogger(WhatsAppWebhookService.class);
+
+    @Autowired
+    private WhatsAppMessageRepository messageRepository;
+
+    @Autowired
+    private WebSocketService webSocketService;
+
+    public void processWebhook(Map<String, Object> payload) {
+        try {
+            logger.info("Processing WhatsApp webhook: {}", payload);
+
+            if (payload.containsKey("entry")) {
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> entries = (List<Map<String, Object>>) payload.get("entry");
+                
+                for (Map<String, Object> entry : entries) {
+                    processEntry(entry);
+                }
+            }
+        } catch (Exception e) {
+            logger.error("Error processing WhatsApp webhook: {}", e.getMessage(), e);
+        }
+    }
+
+    private void processEntry(Map<String, Object> entry) {
+        try {
+            if (entry.containsKey("changes")) {
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> changes = (List<Map<String, Object>>) entry.get("changes");
+                
+                for (Map<String, Object> change : changes) {
+                    processChange(change);
+                }
+            }
+        } catch (Exception e) {
+            logger.error("Error processing entry: {}", e.getMessage());
+        }
+    }
+
+    private void processChange(Map<String, Object> change) {
+        try {
+            String field = (String) change.get("field");
+            
+            if ("messages".equals(field)) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> value = (Map<String, Object>) change.get("value");
+                processMessages(value);
+            }
+        } catch (Exception e) {
+            logger.error("Error processing change: {}", e.getMessage());
+        }
+    }
+
+    private void processMessages(Map<String, Object> value) {
+        try {
+            // Process incoming messages
+            if (value.containsKey("messages")) {
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> messages = (List<Map<String, Object>>) value.get("messages");
+                
+                for (Map<String, Object> message : messages) {
+                    processIncomingMessage(message, value);
+                }
+            }
+
+            // Process message statuses
+            if (value.containsKey("statuses")) {
+                @SuppressWarnings("unchecked")
+                List<Map<String, Object>> statuses = (List<Map<String, Object>>) value.get("statuses");
+                
+                for (Map<String, Object> status : statuses) {
+                    processMessageStatus(status);
+                }
+            }
+        } catch (Exception e) {
+            logger.error("Error processing messages: {}", e.getMessage());
+        }
+    }
+
+    private void processIncomingMessage(Map<String, Object> message, Map<String, Object> value) {
+        try {
+            String messageId = (String) message.get("id");
+            String from = (String) message.get("from");
+            String timestamp = (String) message.get("timestamp");
+            String type = (String) message.get("type");
+
+            // Get metadata
+            @SuppressWarnings("unchecked")
+            Map<String, Object> metadata = (Map<String, Object>) value.get("metadata");
+            String phoneNumberId = (String) metadata.get("phone_number_id");
+            String displayPhoneNumber = (String) metadata.get("display_phone_number");
+
+            String content = extractMessageContent(message, type);
+
+            // Save incoming message
+            WhatsAppMessage whatsAppMessage = new WhatsAppMessage();
+            whatsAppMessage.setMessageId(messageId);
+            whatsAppMessage.setFromPhone(from);
+            whatsAppMessage.setToPhone(displayPhoneNumber);
+            whatsAppMessage.setContent(content);
+            whatsAppMessage.setDirection("inbound");
+            whatsAppMessage.setStatus("received");
+            whatsAppMessage.setCreatedAt(LocalDateTime.now());
+
+            messageRepository.save(whatsAppMessage);
+
+            // Send real-time notification
+            webSocketService.broadcast(Map.of(
+                "type", "whatsapp_message_received",
+                "messageId", messageId,
+                "from", from,
+                "content", content,
+                "timestamp", timestamp,
+                "phoneNumberId", phoneNumberId
+            ));
+
+            logger.info("Processed incoming WhatsApp message from {}: {}", from, content);
+
+        } catch (Exception e) {
+            logger.error("Error processing incoming message: {}", e.getMessage());
+        }
+    }
+
+    private void processMessageStatus(Map<String, Object> status) {
+        try {
+            String messageId = (String) status.get("id");
+            String statusValue = (String) status.get("status");
+            String timestamp = (String) status.get("timestamp");
+            String recipientId = (String) status.get("recipient_id");
+
+            // Update message status in database
+            messageRepository.findByMessageId(messageId).ifPresent(message -> {
+                message.setStatus(statusValue);
+                messageRepository.save(message);
+                
+                logger.info("Updated WhatsApp message {} status to {}", messageId, statusValue);
+                
+                // Send real-time status update
+                webSocketService.broadcast(Map.of(
+                    "type", "whatsapp_status_update",
+                    "messageId", messageId,
+                    "status", statusValue,
+                    "timestamp", timestamp,
+                    "recipientId", recipientId
+                ));
+            });
+
+        } catch (Exception e) {
+            logger.error("Error processing message status: {}", e.getMessage());
+        }
+    }
+
+    private String extractMessageContent(Map<String, Object> message, String type) {
+        try {
+            switch (type) {
+                case "text":
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> text = (Map<String, Object>) message.get("text");
+                    return (String) text.get("body");
+                
+                case "image":
+                case "video":
+                case "audio":
+                case "document":
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> media = (Map<String, Object>) message.get(type);
+                    String caption = (String) media.get("caption");
+                    String mediaId = (String) media.get("id");
+                    return String.format("[%s: %s] %s", type.toUpperCase(), mediaId, caption != null ? caption : "");
+                
+                case "location":
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> location = (Map<String, Object>) message.get("location");
+                    return String.format("[LOCATION: %s, %s]", location.get("latitude"), location.get("longitude"));
+                
+                case "contacts":
+                    return "[CONTACT SHARED]";
+                
+                case "interactive":
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> interactive = (Map<String, Object>) message.get("interactive");
+                    String interactiveType = (String) interactive.get("type");
+                    
+                    if ("button_reply".equals(interactiveType)) {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> buttonReply = (Map<String, Object>) interactive.get("button_reply");
+                        return "[BUTTON: " + buttonReply.get("title") + "]";
+                    } else if ("list_reply".equals(interactiveType)) {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> listReply = (Map<String, Object>) interactive.get("list_reply");
+                        return "[LIST: " + listReply.get("title") + "]";
+                    }
+                    return "[INTERACTIVE MESSAGE]";
+                
+                default:
+                    return "[" + type.toUpperCase() + " MESSAGE]";
+            }
+        } catch (Exception e) {
+            logger.error("Error extracting message content: {}", e.getMessage());
+            return "[MESSAGE CONTENT ERROR]";
+        }
+    }
+
+    public String verifyWebhook(String mode, String token, String challenge, String verifyToken) {
+        if ("subscribe".equals(mode) && verifyToken.equals(token)) {
+            logger.info("WhatsApp webhook verified successfully");
+            return challenge;
+        } else {
+            logger.warn("WhatsApp webhook verification failed");
+            return null;
+        }
+    }
+}

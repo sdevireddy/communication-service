@@ -1,0 +1,67 @@
+package com.zen.communication.controller;
+
+import org.springframework.web.bind.annotation.*;
+import com.zen.communication.service.WhatsAppServiceFixed;
+import com.zen.communication.config.TenantContext;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/communi/whatsapp")
+public class WhatsAppController {
+
+    private final WhatsAppServiceFixed whatsAppService;
+
+    public WhatsAppController(WhatsAppServiceFixed whatsAppService) {
+        this.whatsAppService = whatsAppService;
+    }
+
+    @PostMapping("/register")
+    public Map<String, Object> registerWhatsAppBusiness(@RequestBody Map<String, Object> request) {
+        String tenantId = TenantContext.getCurrentTenant();
+        return whatsAppService.registerBusiness(
+            tenantId,
+            (String) request.get("businessAccountId"),
+            (String) request.get("phoneNumberId"),
+            (String) request.get("accessToken"),
+            (String) request.get("phoneNumber"),
+            (String) request.get("displayName"),
+            (String) request.get("webhookVerifyToken")
+        );
+    }
+
+    @PostMapping("/send")
+    public Map<String, Object> sendMessage(@RequestBody Map<String, Object> request) {
+        String phone = (String) request.get("phone");
+        String message = (String) request.get("message");
+        Long userId = request.get("userId") != null ? Long.valueOf(request.get("userId").toString()) : null;
+        return whatsAppService.sendMessage(phone, message, "GENERAL", null, userId);
+    }
+
+    @PostMapping("/send-bulk")
+    public Map<String, Object> sendBulkMessage(@RequestBody Map<String, Object> request) {
+        String tenantId = TenantContext.getCurrentTenant();
+        return whatsAppService.sendBulkMessage(
+            tenantId,
+            (java.util.List<String>) request.get("recipients"),
+            (String) request.get("templateName"),
+            (String) request.get("templateLanguage"),
+            (java.util.List<String>) request.get("parameters")
+        );
+    }
+
+    @PostMapping("/send-media")
+    public Map<String, Object> sendMediaMessage(@RequestBody Map<String, Object> request) {
+        return Map.of("status", "error", "message", "Media messages not implemented yet");
+    }
+
+
+
+    @PostMapping("/campaign/{campaignId}/send")
+    public Map<String, Object> sendCampaignMessage(
+            @PathVariable String campaignId,
+            @RequestBody Map<String, Object> request) {
+        String phone = (String) request.get("phone");
+        String message = (String) request.get("message");
+        return whatsAppService.sendMessage(phone, message, "CAMPAIGN", null, null);
+    }
+}
