@@ -546,6 +546,9 @@ public class CommunicationController {
             emailRequest.put("subject", subject);
             emailRequest.put("body", emailBody);
             emailRequest.put("htmlBody", htmlBody);
+            // Add entity context for verification emails
+            emailRequest.put("leadId", 1L); // Default entity ID for verification emails
+            emailRequest.put("userId", 1L); // System user ID
             
             Map<String, Object> response = emailService.sendEmail(emailRequest);
             logger.info("✅ Template email sent successfully to: {}", to);

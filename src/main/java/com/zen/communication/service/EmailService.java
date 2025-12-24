@@ -118,12 +118,16 @@ public class EmailService {
             
             Communication communication = new Communication();
             communication.setCommunicationType(Communication.CommunicationType.EMAIL);
+            communication.setEntityType(Communication.EntityType.LEAD); // Required field
+            communication.setEntityId(leadId != null ? leadId : 1L); // Required field  
+            communication.setDirection(Communication.Direction.OUTBOUND); // Required field
             communication.setSubject(subject);
             communication.setContent(body);
             communication.setFromAddress(fromEmail != null ? fromEmail : defaultFromEmail);
             communication.setToAddress(toEmail);
             communication.setStatus(Communication.CommunicationStatus.DRAFT);
             communication.setCreatedBy(triggeredByUserId);
+            communication.setPlatform("SYSTEM"); // Set platform
             
             Communication saved = communicationRepository.save(communication);
             System.out.println("✅ Email saved to database with ID: " + saved.getId());

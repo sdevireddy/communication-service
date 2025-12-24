@@ -3,9 +3,9 @@ spring:
     name: communication-service
 
   datasource:
-    url: jdbc:mysql://localhost:3306/${app.schema.common:crm_common3}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&autoReconnect=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
-    username: root
-    password: password
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${app.schema.common:common}?createDatabaseIfNotExist=true&serverTimezone=UTC&autoReconnect=true&useUnicode=true&characterEncoding=UTF-8
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:password}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       maximum-pool-size: 10
@@ -27,7 +27,7 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
-        default_schema: ${app.schema.common:crm_common3}
+        default_schema: ${app.schema.common:common}
 
   cloud:
     discovery:
@@ -38,8 +38,11 @@ spring:
     time-zone: UTC
     serialization:
       write-dates-as-timestamps: false
+      write-dates-with-zone-id: false
     deserialization:
       adjust-dates-to-context-time-zone: false
+    modules:
+      - com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 
   mail:
     host: ${MAIL_HOST:smtp.gmail.com}
@@ -59,7 +62,7 @@ spring:
     test-connection: false
 
 server:
-  port: 8085
+  port: 8098
 
 eureka:
   client:
@@ -85,7 +88,7 @@ jwt:
 
 app:
   schema:
-    common: ${COMMON_SCHEMA_NAME:crm_common3}
+    common: ${COMMON_SCHEMA_NAME:common}
     tenant-prefix: ${TENANT_SCHEMA_PREFIX:}
   frontend:
     url: ${FRONTEND_URL:http://localhost:5173}
