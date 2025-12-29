@@ -1,0 +1,28 @@
+# Production Dockerfile with Bulletproof UTC Configuration
+FROM openjdk:17-jre-slim
+
+# Set timezone to UTC (Layer 1: System Level)
+ENV TZ=UTC
+RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+
+# Create app directory
+WORKDIR /app
+
+# Copy application jar
+COPY target/communication-service-*.jar app.jar
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+  CMD curl -f http://localhost:8098/actuator/health || exit 1
+
+# Expose port
+EXPOSE 8098
+
+# Run with UTC timezone (Layer 2: JVM Level)
+ENTRYPOINT ["java", \
+    "-Duser.timezone=UTC", \
+    "-Djava.security.egd=file:/dev/./urandom", \
+    "-Xms512m", \
+    "-Xmx1024m", \
+    "-jar", \
+    "app.jar"]

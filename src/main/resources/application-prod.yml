@@ -1,0 +1,171 @@
+spring:
+  application:
+    name: communication-service
+
+  # ===============================
+  # DATASOURCE - PRODUCTION SAFE UTC
+  # ===============================
+  datasource:
+    url: jdbc:mysql://${DB_HOST:ipixelzen-multitenant.c3kcacqqalec.eu-north-1.rds.amazonaws.com}:${DB_PORT:3306}/${app.schema.common:common}?createDatabaseIfNotExist=true&serverTimezone=UTC&useUnicode=true&characterEncoding=UTF-8
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      idle-timeout: 300000 # 5 minutes
+      max-lifetime: 1200000 # 20 minutes
+      connection-timeout: 30000 # 30 seconds
+      validation-timeout: 5000
+      leak-detection-threshold: 60000
+      connection-test-query: SELECT 1
+      pool-name: CommunicationHikariPool
+
+  # ===============================
+  # JPA - BULLETPROOF UTC CONFIG
+  # ===============================
+  jpa:
+    hibernate:
+      ddl-auto: none
+      naming:
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+        default_schema: ${app.schema.common:common}
+        jdbc.time_zone: UTC
+
+  # ===============================
+  # JACKSON - UTC SERIALIZATION
+  # ===============================
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: UTC
+    serialization:
+      write-dates-as-timestamps: false
+      write-dates-with-zone-id: false
+    deserialization:
+      adjust-dates-to-context-time-zone: false
+    modules:
+      - com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+
+  # ===============================
+  # SERVICE DISCOVERY
+  # ===============================
+  cloud:
+    discovery:
+      enabled: true
+
+  # ===============================
+  # AWS SES EMAIL CONFIGURATION
+  # ===============================
+  mail:
+    host:
+    port:
+    username:
+    password:
+    properties:
+      mail.transport.protocol: aws-ses
+    test-connection: false
+
+# ===============================
+# AWS CONFIG
+# ===============================
+aws:
+  region: ${AWS_REGION:us-east-1}
+  ses:
+    access-key-id: ${AWS_ACCESS_KEY_ID}
+    secret-access-key: ${AWS_SECRET_ACCESS_KEY}
+
+# ===============================
+# MULTI-TENANT DATASOURCE
+# ===============================
+tenant:
+  datasource:
+    url-prefix: jdbc:mysql://${DB_HOST:ipixelzen-multitenant.c3kcacqqalec.eu-north-1.rds.amazonaws.com}:${DB_PORT:3306}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+# ===============================
+# SERVER
+# ===============================
+server:
+  port: 8098
+  address: 0.0.0.0
+
+# ===============================
+# EUREKA
+# ===============================
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://eureka:8761/eureka}
+  instance:
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
+    prefer-ip-address: false
+    hostname: ${HOSTNAME:communication-service}
+    instance-id: ${HOSTNAME:communication-service}:${server.port}
+
+# ===============================
+# SECURITY
+# ===============================
+jwt:
+  secret: ${JWT_SECRET}
+
+internal:
+  service:
+    token: ${INTERNAL_SERVICE_TOKEN}
+
+# ===============================
+# APPLICATION CONFIG
+# ===============================
+app:
+  schema:
+    common: ${COMMON_SCHEMA_NAME:common}
+    tenant-prefix: ${TENANT_SCHEMA_PREFIX:}
+  frontend:
+    url: ${FRONTEND_URL:https://d3abcxyz123.cloudfront.net}
+  
+  # ===============================
+  # EMAIL PROVIDER CONFIGURATION
+  # ===============================
+  email:
+    provider: ${EMAIL_PROVIDER:SES} # SES for production, SMTP for local
+    
+    system:
+      from-email: ${SYSTEM_EMAIL_FROM:noreply@ipixelzen.com}
+      from-name: ${SYSTEM_EMAIL_FROM_NAME:iPIXELZEN}
+      reply-to: ${SYSTEM_EMAIL_REPLY_TO:support@ipixelzen.com}
+    
+    rate-limit:
+      daily: ${EMAIL_DAILY_LIMIT:1000}
+      hourly: ${EMAIL_HOURLY_LIMIT:50}
+
+# ===============================
+# MANAGEMENT / ACTUATOR
+# ===============================
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+
+# ===============================
+# LOGGING
+# ===============================
+logging:
+  level:
+    root: INFO
+    com.zen.communication: INFO
+    com.netflix: ERROR
+  file:
+    name: logs/communication-service.log
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%X{requestId}] [%X{sessionId}] %-5level %logger{36} - %msg%n"
